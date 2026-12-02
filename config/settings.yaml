@@ -1,0 +1,76 @@
+# CardataScraper general configuration
+
+redis:
+  host: "${REDIS_HOST:-localhost}"
+  port: "${REDIS_PORT:-6379}"
+  password: "${REDIS_PASSWORD:-}"
+  queue:
+    scrape_tasks: "scrape_tasks"
+    results: "scrape_results"
+    errors: "scrape_errors"
+    process_tasks: "process_tasks"
+    process_active_tasks: "process_active_tasks"
+    process_results: "process_results"
+    cookie_refresh: "cookie_refresh_requests"
+  cookies:
+    storage_key: "facebook:cookies:storage-state"
+    timestamp_key: "facebook:cookies:updated_at"
+
+playwright:
+  headless: true
+  timeout: 30000  # 30 seconds
+  navigation_timeout: 15000  # 15 seconds
+  delay_between_requests: 2000  # 2 seconds minimum between requests
+  user_agents:
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0"
+    - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:121.0) Gecko/20100101 Firefox/121.0"
+    - "Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0"
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:120.0) Gecko/20100101 Firefox/120.0"
+    - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:120.0) Gecko/20100101 Firefox/120.0"
+
+scraper:
+  max_retries: 3
+  retry_delay: 5000  # 5 seconds between retries
+  concurrent_workers: 3
+  prepare_timeout_ms: 60000  # 1 minute per task (time-based scrolling)
+
+cookies:
+  refresh_timeout_ms: 120000  # 2 minutes max wait for cookie refresh
+
+postgres:
+  host: "${POSTGRES_HOST:-localhost}"
+  port: "${POSTGRES_PORT:-5432}"
+  database: "${POSTGRES_DB:-cardata}"
+  user: "${POSTGRES_USER:-cardata_user}"
+  password: "${POSTGRES_PASSWORD:-cardata_password}"
+
+postgres_cloud:
+  host: "${NEON_HOST:-}"
+  port: "${NEON_PORT:-5432}"
+  database: "${NEON_DB:-}"
+  user: "${NEON_USER:-}"
+  password: "${NEON_PASSWORD:-}"
+
+orchestrator:
+  poll_interval: 1000  # 1 second for Redis polling
+  task_timeout: 120  # 120 seconds timeout per task
+
+ollama:
+  host: "${OLLAMA_HOST:-localhost}"
+  port: "${OLLAMA_PORT:-11434}"
+  model: "${OLLAMA_MODEL:-qwen3:8b}"
+  timeout: 300  # 300 seconds timeout per request (GPU models can be slow)
+  max_retries: 3  # retry failed requests up to 3 times
+
+# Kev normalization (decision model via Ollama /v1/systemone)
+jev:
+  host: "${OLLAMA_HOST:-localhost}"
+  port: "${OLLAMA_PORT:-11434}"
+  model: "${JEV_MODEL:-kev:0.8b-q8_0}"
+  timeout: 300  # 30 seconds timeout per normalization request
+
+# Processor settings
+processor:
+  worker_count: "${PROCESSOR_WORKERS:-1}"
+  use_normalizer: true  # Set to false to skip normalization and cloud publishing
+  use_cloud_db: true  # Set to false to skip sending data to Neon cloud DB

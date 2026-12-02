@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.venv/
+dist/
+
+# Version control
+.git/
+.gitignore
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Junie session artifacts
+.junie/
+
+# Docker
+docker-compose.yml
+Dockerfile
+.dockerignore
+
+# Documentation
+README.md
+*.md
+
+
+# Test artifacts
+coverage/
+.nyc_output/
+
+# Environment files
+.env
+.env.local
+
+# Database dumps
+*.sql.bak

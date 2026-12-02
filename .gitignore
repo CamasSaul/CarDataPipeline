@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+
+# Node.js
+node_modules/
+scraper/dist/
+
+# Environment
+.env
+.env.local
+
+# IDE/Dev
+dev/
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Database dumps
+*.sql.bak
+
+# Secrets (credentials, cookies, storage state)
+secrets/credentials.json
+secrets/cookies.json
+secrets/storage-state.json

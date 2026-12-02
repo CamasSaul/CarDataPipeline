@@ -1,0 +1,190 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: cardata-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - cardata-network
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: cardata-postgres
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cardata_user -d cardata"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cardata-network
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: orchestrator/Dockerfile
+    container_name: cardata-orchestrator
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "${REDIS_PORT}"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "${POSTGRES_PORT}"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      NEON_HOST: ${NEON_HOST}
+      NEON_PORT: "${NEON_PORT}"
+      NEON_DB: ${NEON_DB}
+      NEON_USER: ${NEON_USER}
+      NEON_PASSWORD: ${NEON_PASSWORD}
+      PROCESSOR_WORKERS: "${PROCESSOR_WORKERS:-1}"
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - cardata-network
+
+  scraper-worker:
+    build:
+      context: .
+      dockerfile: scraper/Dockerfile
+    env_file:
+      - .env
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "${REDIS_PORT}"
+      CONFIG_PATH: /app/config/settings.yaml
+      FACEBOOK_USERNAME: ${FACEBOOK_USERNAME}
+      FACEBOOK_PASSWORD: ${FACEBOOK_PASSWORD}
+      HEADLESS: ${HEADLESS:-true}
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - cardata-network
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: cardata-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - /home/saul/.ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      - cardata-network
+
+  processor:
+    build:
+      context: .
+      dockerfile: orchestrator/Dockerfile
+    env_file:
+      - .env
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "${REDIS_PORT}"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "${POSTGRES_PORT}"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      NEON_HOST: ${NEON_HOST}
+      NEON_PORT: "${NEON_PORT}"
+      NEON_DB: ${NEON_DB}
+      NEON_USER: ${NEON_USER}
+      NEON_PASSWORD: ${NEON_PASSWORD}
+      OLLAMA_HOST: ollama
+      OLLAMA_PORT: "${OLLAMA_PORT}"
+      OLLAMA_MODEL: ${OLLAMA_MODEL}
+      JEV_MODEL: ${JEV_MODEL}
+      PROCESSOR_WORKERS: "${PROCESSOR_WORKERS:-1}"
+    command: ["python", "-m", "orchestrator.processor", "--config", "/app/config/settings.yaml"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      replicas: ${PROCESSOR_WORKERS:-1}
+    networks:
+      - cardata-network
+
+  normalizer:
+    build:
+      context: .
+      dockerfile: orchestrator/Dockerfile
+    container_name: cardata-normalizer
+    env_file:
+      - .env
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "${REDIS_PORT}"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "${POSTGRES_PORT}"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      OLLAMA_HOST: ollama
+      OLLAMA_PORT: "${OLLAMA_PORT}"
+      JEV_MODEL: ${JEV_MODEL}
+    command: ["python", "-m", "orchestrator.normalizer", "--config", "/app/config/settings.yaml"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - cardata-network
+
+volumes:
+  redis_data:
+  postgres_data:
+
+networks:
+  cardata-network:
+    driver: bridge
